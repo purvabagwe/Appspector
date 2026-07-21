@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows Resource Analyzer - AppSpector</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            background-color: #0f172a; 
+            color: #f8fafc; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .animate-shake {
+            animation: shake 0.2s ease-in-out 0s 2;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Helper to render Icons
+        const Icon = ({ name, size = 20, className = '', color = 'currentColor' }) => {
+            const iconData = {
+                search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+                'file-code': '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>',
+                terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+                'cpu': '<rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>',
+                'activity': '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+                'hard-drive': '<line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/>',
+                'alert-circle': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+                'x': '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+                'maximize': '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
+                'loader': '<line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="4.93" x2="19.07" y2="7.76"/>',
+                'list': '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+                'file-text': '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>',
+                'chrome': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" y1="8" x2="12" y2="8"/><line x1="3.95" y1="6.06" x2="8.54" y2="14"/><line x1="10.88" y1="21.94" x2="15.46" y2="14"/>',
+                'arrow-left': '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+                'server': '<rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>',
+                'play': '<polygon points="5 3 19 12 5 21 5 3"/>',
+                'power': '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+                'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+                'shield': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+                'user': '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+                'lock': '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+                'unlock': '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'
+            };
+
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none"
+                    stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}
+                    dangerouslySetInnerHTML={{ __html: iconData[name] || '' }} />
+            );
+        };
+
+        const { useState, useEffect, useRef } = React;
+
+        const mockFileSystem = [
+            { id: 1, name: 'code.exe', alias: 'VS Code', path: 'C:\\Program Files\\Microsoft VS Code\\Code.exe', icon: 'file-code' },
+            { id: 2, name: 'chrome.exe', alias: 'Google Chrome', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', icon: 'chrome' },
+            { id: 3, name: 'python.exe', alias: 'Python Runtime', path: 'C:\\Python311\\python.exe', icon: 'terminal' },
+            { id: 4, name: 'wordpad.exe', alias: 'Wordpad', path: 'C:\\Windows\\write.exe', icon: 'file-text' },
+            { id: 5, name: 'explorer.exe', alias: 'Windows Explorer', path: 'C:\\Windows\\explorer.exe', icon: 'hard-drive' },
+            { id: 6, name: 'notepad.exe', alias: 'Notepad', path: 'C:\\Windows\\System32\\notepad.exe', icon: 'file-text' },
+        ];
+
+        const generateMockBackgroundProcesses = (currentUser) => {
+            const processes = [];
+            for(let i=0; i<8; i++) {
+                processes.push({ pid: 1400 + i*12, name: 'chrome.exe', cpu: (Math.random() * 2), memory: 150 + (Math.random() * 300), username: i % 2 === 0 ? currentUser : 'system' });
+            }
+            processes.push({ pid: 820, name: 'wordpad.exe', cpu: 0.1, memory: 45.2, username: currentUser });
+            processes.push({ pid: 4022, name: 'python.exe', cpu: (Math.random() * 12), memory: 85.0, username: currentUser });
+            processes.push({ pid: 912, name: 'code.exe', cpu: (Math.random() * 25), memory: 650.5, username: currentUser });
+            processes.push({ pid: 4, name: 'System', cpu: 1.5, memory: 2.5, username: 'system' });
+            processes.push({ pid: 104, name: 'svchost.exe', cpu: 0.2, memory: 15.5, username: 'system' });
+            
+            const bgTasks = ['dwm.exe', 'explorer.exe', 'taskmgr.exe', 'spoolsv.exe', 'lsass.exe', 'csrss.exe', 'winlogon.exe'];
+            bgTasks.forEach((task, index) => {
+                processes.push({ pid: 200 + index*50, name: task, cpu: (Math.random() * 1), memory: 20 + (Math.random() * 80), username: index % 3 === 0 ? currentUser : 'system' });
+            });
+
+            return processes.sort((a,b) => b.memory - a.memory); 
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('monitor');
+            const [systemProcesses, setSystemProcesses] = useState([]);
+            const [isLiveConnection, setIsLiveConnection] = useState(false);
+            
+            // System Permission State: 'prompt', 'granted' (Live Mode), 'denied' (Simulation Mode)
+            const [permissionState, setPermissionState] = useState(() => {
+                return localStorage.getItem('appspector_permission') || 'prompt';
+            });
+            const [rememberDecision, setRememberDecision] = useState(true);
+            
+            // User & Role State
+            const [currentUser, setCurrentUser] = useState('User');
+            const [role, setRole] = useState('user'); // 'user' or 'admin'
+            
+            // Security / Auth State
+            const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
+            const [showAuthModal, setShowAuthModal] = useState(false);
+            
+            // New Pattern Lock State
+            const [lockSequence, setLockSequence] = useState([]);
+            const [lockError, setLockError] = useState(false);
+            const CORRECT_PATTERN = [0, 4, 8]; // Diagonal: Top-left, Center, Bottom-right
+            
+            // Launcher state
+            const [query, setQuery] = useState('');
+            const [results, setResults] = useState([]);
+            const [isSearching, setIsSearching] = useState(false);
+            const [selectedApp, setSelectedApp] = useState(null); 
+            const [isLaunching, setIsLaunching] = useState(false); 
+            const [isStopping, setIsStopping] = useState(false);
+            
+            // System Process Warning Modal State
+            const [showSystemProcessWarning, setShowSystemProcessWarning] = useState(false);
+            
+            // System Alerts State
+            const [alertsEnabled, setAlertsEnabled] = useState(false);
+            const [cpuThreshold, setCpuThreshold] = useState(80); // Default 80%
+            const [memThreshold, setMemThreshold] = useState(1000); // Default 1000 MB
+            const [showSettingsModal, setShowSettingsModal] = useState(false);
+            const [activeAlerts, setActiveAlerts] = useState([]);
+            // Ref to map "pid-type" -> expiry timestamp so we don't spam alerts
+            const alertCooldowns = useRef({});
+            const activeAlertKeys = useRef(new Set());
+            const [adminFilter, setAdminFilter] = useState('all');
+
+            const handlePermissionSelection = (choice) => {
+                setPermissionState(choice);
+                if (rememberDecision) {
+                    localStorage.setItem('appspector_permission', choice);
+                } else {
+                    localStorage.removeItem('appspector_permission');
+                }
+            };
+
+            // Comprehensive list of critical Windows 10/11 OS processes
+            const WIN_SYSTEM_PROCESSES = [
+                'system', 'system idle process', 'registry', 'smss.exe',
+                'csrss.exe', 'wininit.exe', 'services.exe', 'lsass.exe', 'lsm.exe',
+                'winlogon.exe', 'explorer.exe', 'dwm.exe', 'taskmgr.exe', 'spoolsv.exe',
+                'svchost.exe', 'conhost.exe', 'dllhost.exe', 'sihost.exe', 'taskhostw.exe',
+                'runtimebroker.exe', 'searchindexer.exe', 'searchapp.exe', 'searchui.exe',
+                'shellexperiencehost.exe', 'startmenuexperiencehost.exe', 'ctfmon.exe',
+                'audiodg.exe', 'fontdrvhost.exe', 'wudfhost.exe', 'smartscreen.exe',
+                'msmpeng.exe', 'nisrvc.exe', 'sppsvc.exe', 'wmiprvse.exe', 'wuauclt.exe',
+                'useroobebroker.exe', 'secure system', 'memory compression', 'lsaiso.exe'
+            ];
+
+            // Fetch System Info & Current User
+            useEffect(() => {
+                if (permissionState !== 'granted') {
+                    if (permissionState === 'denied') {
+                        setCurrentUser('SimUser');
+                    }
+                    return;
+                }
+                const fetchSystemInfo = async () => {
+                    try {
+                        const response = await fetch('http://127.0.0.1:5000/api/info', {
+                            cache: 'no-store',
+                            signal: AbortSignal.timeout(5000)
+                        });
+                        if (response.ok) {
+                            const data = await response.json();
+                            setCurrentUser(data.current_user);
+                            if(data.is_admin) {
+                                // OS-level admin automatically unlocks the UI
+                                setIsAdminUnlocked(true);
+                                setRole('admin'); 
+                            }
+                        }
+                    } catch (error) {
+                        console.warn("Using simulation mode user data");
+                        setCurrentUser('SimUser');
+                    }
+                };
+                fetchSystemInfo();
+            }, [permissionState]);
+
+            // API Fetching Logic for Live Processes or Simulated Updates
+            useEffect(() => {
+                let isMounted = true;
+                let pollTimer;
+
+                const roundToDecimals = (val, dec) => {
+                    return Number(Math.round(val + 'e' + dec) + 'e-' + dec);
+                };
+
+                const runSimulation = () => {
+                    if (!isMounted) return;
+                    setIsLiveConnection(false);
+                    setSystemProcesses(prev => {
+                        if (prev.length === 0) {
+                            return generateMockBackgroundProcesses(currentUser);
+                        }
+                        return prev.map(p => {
+                            const cpuDelta = (Math.random() - 0.5) * 5;
+                            const memDelta = (Math.random() - 0.5) * 15;
+                            return {
+                                ...p,
+                                cpu: Math.max(0.1, Math.min(99.9, roundToDecimals(p.cpu + cpuDelta, 1))),
+                                memory: Math.max(2.0, Math.min(4000.0, roundToDecimals(p.memory + memDelta, 1)))
+                            };
+                        }).sort((a, b) => b.memory - a.memory);
+                    });
+                    pollTimer = setTimeout(runSimulation, 2500);
+                };
+
+                const fetchLiveData = async () => {
+                    try {
+                        const response = await fetch('http://127.0.0.1:5000/api/processes', {
+                            method: 'GET',
+                            headers: { 'Accept': 'application/json' },
+                            cache: 'no-store',
+                            signal: AbortSignal.timeout(8000) 
+                        });
+                        
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (isMounted) {
+                                setSystemProcesses(data);
+                                setIsLiveConnection(true);
+                            }
+                        } else {
+                            throw new Error("Server response not ok");
+                        }
+                    } catch (error) {
+                        if (isMounted) {
+                            setIsLiveConnection(false);
+                            // Fallback to mock generation if live connection fails
+                            setSystemProcesses(prev => {
+                                if (prev.length === 0) return generateMockBackgroundProcesses(currentUser);
+                                return prev.map(p => {
+                                    const cpuDelta = (Math.random() - 0.5) * 3;
+                                    const memDelta = (Math.random() - 0.5) * 10;
+                                    return {
+                                        ...p,
+                                        cpu: Math.max(0.1, Math.min(99.9, roundToDecimals(p.cpu + cpuDelta, 1))),
+                                        memory: Math.max(2.0, Math.min(4000.0, roundToDecimals(p.memory + memDelta, 1)))
+                                    };
+                                }).sort((a, b) => b.memory - a.memory);
+                            });
+                        }
+                    } finally {
+                        if (isMounted) {
+                            pollTimer = setTimeout(fetchLiveData, 2500); 
+                        }
+                    }
+                };
+
+                if (permissionState === 'granted') {
+                    fetchLiveData();
+                } else if (permissionState === 'denied') {
+                    runSimulation();
+                }
+
+                return () => {
+                    isMounted = false;
+                    clearTimeout(pollTimer);
+                };
+            }, [currentUser, permissionState]);
+
+            // Handle Node Grid Click
+            const handleNodeClick = (index) => {
+                if (lockSequence.includes(index) || lockError) return;
+                
+                const newSequence = [...lockSequence, index];
+                setLockSequence(newSequence);
+                
+                if (newSequence.length === CORRECT_PATTERN.length) {
+                    if (newSequence.every((val, i) => val === CORRECT_PATTERN[i])) {
+                        // Success Unlock
+                        setTimeout(() => {
+                            setIsAdminUnlocked(true);
+                            setRole('admin');
+                            setShowAuthModal(false);
+                            setLockSequence([]);
+                        }, 400);
+                    } else {
+                        // Failure
+                        setLockError(true);
+                        setTimeout(() => {
+                            setLockSequence([]);
+                            setLockError(false);
+                        }, 800);
+                    }
+                }
+            };
+
+            // Filter processes based on current role dashboard
+            const visibleProcesses = systemProcesses.filter(p => {
+                if (role === 'admin') {
+                    if (adminFilter === 'all') return true;
+
+                    const procUser = (p.username || '').toLowerCase();
+                    const isSystemProcess = 
+                        procUser === 'system' || 
+                        ['local service', 'network service'].includes(procUser) ||
+                        WIN_SYSTEM_PROCESSES.includes((p.name || '').toLowerCase());
+
+                    if (adminFilter === 'system') return isSystemProcess;
+                    if (adminFilter === 'user') return !isSystemProcess;
+                    
+                    return true;
+                }
+                
+                const procUser = (p.username || '').toLowerCase();
+                const currUser = (currentUser || '').toLowerCase();
+                
+                if (!procUser || !currUser) return false;
+                
+                return procUser === currUser || procUser.includes(currUser) || currUser.includes(procUser);
+            });
+
+            // Alert Monitoring Logic
+            useEffect(() => {
+                if (!alertsEnabled || visibleProcesses.length === 0) return;
+
+                const now = Date.now();
+                const newAlerts = [];
+
+                visibleProcesses.forEach(proc => {
+                    // Check CPU
+                    if (proc.cpu >= cpuThreshold) {
+                        const key = `${proc.pid}-cpu`;
+                        if (!activeAlertKeys.current.has(key) && (!alertCooldowns.current[key] || now > alertCooldowns.current[key])) {
+                            newAlerts.push({
+                                id: `${key}-${now}`,
+                                key: key,
+                                type: 'cpu',
+                                title: 'High CPU Usage',
+                                message: `${proc.name} (PID: ${proc.pid}) is using ${proc.cpu.toFixed(1)}% CPU`,
+                                value: proc.cpu,
+                                pid: proc.pid,
+                                name: proc.name,
+                                username: proc.username
+                            });
+                            activeAlertKeys.current.add(key);
+                            alertCooldowns.current[key] = now + 30000;
+                        }
+                    }
+
+                    // Check Memory
+                    if (proc.memory >= memThreshold) {
+                        const key = `${proc.pid}-mem`;
+                        if (!activeAlertKeys.current.has(key) && (!alertCooldowns.current[key] || now > alertCooldowns.current[key])) {
+                            newAlerts.push({
+                                id: `${key}-${now}`,
+                                key: key,
+                                type: 'memory',
+                                title: 'High Memory Usage',
+                                message: `${proc.name} (PID: ${proc.pid}) is using ${proc.memory.toFixed(1)} MB`,
+                                value: proc.memory,
+                                pid: proc.pid,
+                                name: proc.name,
+                                username: proc.username
+                            });
+                            activeAlertKeys.current.add(key);
+                            alertCooldowns.current[key] = now + 30000;
+                        }
+                    }
+                });
+
+                if (newAlerts.length > 0) {
+                    setActiveAlerts(prev => [...prev, ...newAlerts]);
+                }
+            }, [visibleProcesses, alertsEnabled, cpuThreshold, memThreshold]);
+
+            const dismissAlert = (alert) => {
+                setActiveAlerts(prev => prev.filter(a => a.id !== alert.id));
+                activeAlertKeys.current.delete(alert.key);
+                alertCooldowns.current[alert.key] = Date.now() + 30000;
+            };
+
+            const handleAlertStop = async (alert) => {
+                dismissAlert(alert);
+
+                const isSystemProcess = 
+                    alert.username === 'system' || 
+                    ['local service', 'network service'].includes(alert.username.toLowerCase()) ||
+                    WIN_SYSTEM_PROCESSES.includes(alert.name.toLowerCase());
+                
+                if (isSystemProcess) {
+                    setSelectedApp({ 
+                        id: alert.pid, 
+                        name: alert.name, 
+                        username: alert.username,
+                        alias: alert.name.replace('.exe', '').toUpperCase()
+                    });
+                    setShowSystemProcessWarning(true);
+                    return;
+                }
+
+                if (permissionState === 'denied') {
+                    setSystemProcesses(prev => prev.filter(p => p.pid !== alert.pid));
+                    return;
+                }
+
+                try {
+                    const response = await fetch('http://127.0.0.1:5000/api/stop', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ pid: alert.pid })
+                    });
+                    
+                    if (!response.ok) throw new Error("Backend failed to stop");
+                    if (!isLiveConnection) {
+                        setSystemProcesses(prev => prev.filter(p => p.pid !== alert.pid));
+                    }
+                } catch (err) {
+                    console.error("Failed to stop process from alert:", err);
+                }
+            };
+
+            const generateReport = () => {
+                const reportLines = [];
+                reportLines.push(`================================================================================`);
+                reportLines.push(`                      APPSPECTOR ${role === 'admin' ? 'SYSTEM ADMIN' : 'USER'} PROCESS REPORT`);
+                reportLines.push(`================================================================================`);
+                reportLines.push(`Generated On : ${new Date().toLocaleString()}`);
+                reportLines.push(`Dashboard    : ${role === 'admin' ? 'Administrator (All OS Processes)' : 'User (' + currentUser + ' Processes Only)'}`);
+                reportLines.push(`Connection   : ${isLiveConnection ? 'Live System Data' : 'Simulation Mode'}`);
+                
+                const totalMem = visibleProcesses.reduce((acc, p) => acc + p.memory, 0);
+                const totalCpu = visibleProcesses.reduce((acc, p) => acc + p.cpu, 0);
+                const avgMem = visibleProcesses.length > 0 ? (totalMem / visibleProcesses.length) : 0;
+                
+                const processCounts = visibleProcesses.reduce((acc, p) => {
+                    acc[p.name] = (acc[p.name] || 0) + 1;
+                    return acc;
+                }, {});
+                const uniqueAppsCount = Object.keys(processCounts).length;
+                
+                let mostInstancesApp = { name: 'None', count: 0 };
+                for (const [name, count] of Object.entries(processCounts)) {
+                    if (count > mostInstancesApp.count) mostInstancesApp = { name, count };
+                }
+
+                const cpuSorted = [...visibleProcesses].sort((a, b) => b.cpu - a.cpu);
+                const memSorted = [...visibleProcesses].sort((a, b) => b.memory - a.memory);
+
+                reportLines.push(``);
+                reportLines.push(`[ SYSTEM HEALTH SUMMARY ]`);
+                reportLines.push(`--------------------------------------------------------------------------------`);
+                reportLines.push(`Total Active Memory  : ${totalMem.toFixed(1)} MB`);
+                reportLines.push(`Total CPU Allocation : ${totalCpu.toFixed(1)} %`);
+                reportLines.push(`Total Background Tasks: ${visibleProcesses.length} threads`);
+                reportLines.push(`Unique Applications  : ${uniqueAppsCount} applications`);
+                reportLines.push(`Average RAM per Task : ${avgMem.toFixed(1)} MB`);
+                
+                reportLines.push(``);
+                reportLines.push(`[ PROCESS ACTIVITY INSIGHTS ]`);
+                reportLines.push(`--------------------------------------------------------------------------------`);
+                reportLines.push(`* Highest Instance Count : ${mostInstancesApp.name} is running ${mostInstancesApp.count} active background threads.`);
+                if (cpuSorted.length > 0) {
+                    reportLines.push(`* Heaviest CPU Thread    : ${cpuSorted[0].name} (PID: ${cpuSorted[0].pid}) consuming ${cpuSorted[0].cpu.toFixed(1)}% of CPU.`);
+                }
+                if (memSorted.length > 0) {
+                    reportLines.push(`* Heaviest RAM Thread    : ${memSorted[0].name} (PID: ${memSorted[0].pid}) consuming ${memSorted[0].memory.toFixed(1)} MB.`);
+                }
+
+                reportLines.push(``);
+                reportLines.push(`[ TOP 5 CPU CONSUMERS ]`);
+                reportLines.push(`--------------------------------------------------------------------------------`);
+                reportLines.push(`PID     | CPU %  | MEMORY (MB) | PROCESS NAME`);
+                reportLines.push(`--------------------------------------------------------------------------------`);
+                cpuSorted.slice(0, 5).forEach(p => {
+                    const pidStr = p.pid.toString().padEnd(7, ' ');
+                    const cpuStr = p.cpu.toFixed(1).padStart(6, ' ');
+                    const memStr = p.memory.toFixed(1).padStart(11, ' ');
+                    const alertTag = p.cpu > 15.0 ? '   [!] HIGH CPU USAGE' : '';
+                    reportLines.push(`${pidStr} | ${cpuStr} | ${memStr} | ${p.name}${alertTag}`);
+                });
+
+                reportLines.push(``);
+                reportLines.push(`[ TOP 15 MEMORY CONSUMERS ]`);
+                reportLines.push(`--------------------------------------------------------------------------------`);
+                reportLines.push(`PID     | MEMORY (MB) | CPU %  | USER         | PROCESS NAME`);
+                reportLines.push(`--------------------------------------------------------------------------------`);
+                
+                memSorted.slice(0, 15).forEach(p => {
+                    const pidStr = p.pid.toString().padEnd(7, ' ');
+                    const memStr = p.memory.toFixed(1).padStart(11, ' ');
+                    const cpuStr = p.cpu.toFixed(1).padStart(6, ' ');
+                    const userStr = (p.username || 'unknown').padEnd(12, ' ').substring(0, 12);
+                    const alertTag = p.memory > 500.0 ? '   [!] HEAVY RAM USAGE' : '';
+                    reportLines.push(`${pidStr} | ${memStr} | ${cpuStr} | ${userStr} | ${p.name}${alertTag}`);
+                });
+
+                reportLines.push(``);
+                reportLines.push(`================================================================================`);
+                reportLines.push(`    END OF DIAGNOSTIC REPORT`);
+                reportLines.push(`================================================================================`);
+
+                const blob = new Blob([reportLines.join('\n')], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `AppSpector_${role}_Diagnostic_Report_${new Date().getTime()}.txt`;
+                a.click();
+                URL.revokeObjectURL(url);
+            };
+
+            // Handling Simulatneous/Type-Ahead Application Search safely
+            useEffect(() => {
+                if (query.trim() === '') {
+                    setResults([]); 
+                    return;
+                }
+                
+                // 1. Create an AbortController for cancel-on-type
+                const controller = new AbortController();
+                const signal = controller.signal;
+                
+                const fetchSearchResults = async () => {
+                    setIsSearching(true);
+                    
+                    if (permissionState === 'denied') {
+                        const filteredMock = mockFileSystem.filter(file => 
+                            file.name.toLowerCase().includes(query.toLowerCase()) || 
+                            file.alias.toLowerCase().includes(query.toLowerCase())
+                        );
+                        
+                        const runningMatches = visibleProcesses
+                            .filter(p => p.name.toLowerCase().includes(query.toLowerCase()))
+                            .map(p => ({
+                                id: p.pid,
+                                name: p.name,
+                                alias: p.name.replace('.exe', '').toUpperCase(),
+                                path: `Running in Memory (PID: ${p.pid})`,
+                                icon: getProcessIcon(p.name)
+                            }));
+
+                        const combined = [...filteredMock, ...runningMatches].filter((v,i,a)=>a.findIndex(v2=>(v2.name===v.name))===i);
+                        if (!combined.some(c => c.name.toLowerCase() === query.toLowerCase().trim())) {
+                            combined.push({
+                                id: 'custom-app',
+                                name: query.trim().toLowerCase().endsWith('.exe') ? query.trim() : `${query.trim()}.exe`,
+                                alias: `Target Custom Application`,
+                                path: query.trim(),
+                                icon: 'maximize',
+                                isCustom: true
+                            });
+                        }
+                        if (!signal.aborted) {
+                            setResults(combined);
+                            setIsSearching(false);
+                        }
+                        return;
+                    }
+
+                    try {
+                        const res = await fetch(`http://127.0.0.1:5000/api/search?q=${encodeURIComponent(query)}&role=${role}&user=${encodeURIComponent(currentUser)}`, {
+                            signal: signal
+                        });
+                        
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (!data.some(c => c.name.toLowerCase() === query.toLowerCase().trim())) {
+                                data.push({
+                                    id: 'custom-app',
+                                    name: query.trim().toLowerCase().endsWith('.exe') ? query.trim() : `${query.trim()}.exe`,
+                                    alias: `Target Custom Application`,
+                                    path: query.trim(),
+                                    icon: 'maximize',
+                                    isCustom: true
+                                });
+                            }
+                            // Only apply state if this request wasn't overridden by a newer keystroke
+                            if (!signal.aborted) {
+                                setResults(data);
+                            }
+                        } else {
+                            throw new Error('Search endpoint not available');
+                        }
+                    } catch (err) {
+                        // 2. Ignore AbortError, it was intentional cancellation
+                        if (err.name === 'AbortError') return; 
+                        
+                        const filteredMock = mockFileSystem.filter(file => 
+                            file.name.toLowerCase().includes(query.toLowerCase()) || 
+                            file.alias.toLowerCase().includes(query.toLowerCase())
+                        );
+                        
+                        const runningMatches = visibleProcesses
+                            .filter(p => p.name.toLowerCase().includes(query.toLowerCase()))
+                            .map(p => ({
+                                id: p.pid,
+                                name: p.name,
+                                alias: p.name.replace('.exe', '').toUpperCase(),
+                                path: `Running in Memory (PID: ${p.pid})`,
+                                icon: getProcessIcon(p.name)
+                            }));
+
+                        const combined = [...filteredMock, ...runningMatches].filter((v,i,a)=>a.findIndex(v2=>(v2.name===v.name))===i);
+                        
+                        if (!combined.some(c => c.name.toLowerCase() === query.toLowerCase().trim())) {
+                            combined.push({
+                                id: 'custom-app',
+                                name: query.trim().toLowerCase().endsWith('.exe') ? query.trim() : `${query.trim()}.exe`,
+                                alias: `Target Custom Application`,
+                                path: query.trim(),
+                                icon: 'maximize',
+                                isCustom: true
+                            });
+                        }
+                        if (!signal.aborted) {
+                            setResults(combined);
+                        }
+                    } finally {
+                        if (!signal.aborted) {
+                            setIsSearching(false);
+                        }
+                    }
+                };
+
+                const debounceTimer = setTimeout(fetchSearchResults, 300);
+                
+                // 3. Cleanup function aborts the previous request when typing occurs
+                return () => {
+                    clearTimeout(debounceTimer);
+                    controller.abort(); 
+                };
+            }, [query, role, currentUser, visibleProcesses]);
+
+            const getProcessIcon = (name) => {
+                if(name.includes('chrome')) return 'chrome';
+                if(name.includes('code')) return 'file-code';
+                if(name.includes('python')) return 'terminal';
+                if(name.includes('wordpad') || name.includes('notepad')) return 'file-text';
+                if(name.includes('system') || name.includes('host') || name.includes('explorer')) return 'hard-drive';
+                return 'activity';
+            };
+
+            const handleAppClick = (app) => {
+                if (app.isCustom) {
+                    const parts = app.path.split('\\');
+                    const fileName = parts[parts.length - 1];
+                    app.name = fileName.toLowerCase().endsWith('.exe') ? fileName : `${fileName}.exe`;
+                }
+                setSelectedApp(app);
+                setQuery('');
+                setResults([]);
+            };
+
+            const handleKeyDown = (e) => {
+                if (e.key === 'Enter' && results.length > 0) {
+                    handleAppClick(results[0]);
+                }
+            };
+
+            const handleProcessClick = (proc) => {
+                setSelectedApp({
+                    id: proc.pid,
+                    name: proc.name,
+                    alias: proc.name.replace('.exe', '').toUpperCase(),
+                    path: `Process ID: ${proc.pid}`,
+                    icon: getProcessIcon(proc.name),
+                    username: proc.username
+                });
+            };
+
+            const launchApplication = async () => {
+                setIsLaunching(true);
+                const targetPath = selectedApp.path.includes('Running in Memory') ? selectedApp.name : selectedApp.path;
+
+                if (permissionState === 'denied') {
+                    setSystemProcesses(prev => [...prev, {
+                        pid: Math.floor(Math.random() * 8000) + 2000,
+                        name: selectedApp.name.toLowerCase(),
+                        cpu: Math.random() * 15 + 2,
+                        memory: Math.random() * 200 + 50,
+                        username: currentUser
+                    }]);
+                    setTimeout(() => setIsLaunching(false), 2000);
+                    return;
+                }
+
+                try {
+                    const response = await fetch('http://127.0.0.1:5000/api/launch', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ target: targetPath })
+                    });
+                    if (!response.ok) throw new Error("Backend failed to launch");
+                } catch (err) {
+                    if (!isLiveConnection) {
+                        setSystemProcesses(prev => [...prev, {
+                            pid: Math.floor(Math.random() * 8000) + 2000,
+                            name: selectedApp.name.toLowerCase(),
+                            cpu: Math.random() * 15 + 2,
+                            memory: Math.random() * 200 + 50,
+                            username: currentUser
+                        }]);
+                    }
+                }
+                setTimeout(() => setIsLaunching(false), 2000);
+            };
+
+            const stopApplication = async () => {
+                if (!selectedApp) return;
+
+                const isSystemProcess = 
+                    selectedApp.username === 'system' || 
+                    ['local service', 'network service'].includes(selectedApp.username?.toLowerCase() || '') ||
+                    WIN_SYSTEM_PROCESSES.includes(selectedApp.name.toLowerCase());
+                
+                if (isSystemProcess) {
+                    setShowSystemProcessWarning(true);
+                    return;
+                }
+
+                setIsStopping(true);
+
+                if (permissionState === 'denied') {
+                    setSystemProcesses(prev => prev.filter(p => p.name.toLowerCase() !== selectedApp.name.toLowerCase() && p.pid !== selectedApp.id));
+                    setTimeout(() => setIsStopping(false), 1000);
+                    return;
+                }
+
+                try {
+                    const payload = selectedApp.id && typeof selectedApp.id === 'number' 
+                        ? { pid: selectedApp.id } : { name: selectedApp.name };
+
+                    const response = await fetch('http://127.0.0.1:5000/api/stop', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) throw new Error("Backend failed to stop");
+                    if (!isLiveConnection) {
+                        setSystemProcesses(prev => prev.filter(p => p.name.toLowerCase() !== selectedApp.name.toLowerCase() && p.pid !== selectedApp.id));
+                    }
+                } catch (err) {
+                    if (!isLiveConnection) {
+                        setSystemProcesses(prev => prev.filter(p => p.name.toLowerCase() !== selectedApp.name.toLowerCase() && p.pid !== selectedApp.id));
+                    }
+                }
+                setTimeout(() => setIsStopping(false), 1000);
+            };
+
+            const renderAppDashboard = () => {
+                const runningInstances = visibleProcesses.filter(p => p.name.toLowerCase() === selectedApp.name.toLowerCase());
+                const isRunning = runningInstances.length > 0;
+                const totalMemory = runningInstances.reduce((acc, curr) => acc + curr.memory, 0);
+                const totalCpu = runningInstances.reduce((acc, curr) => acc + curr.cpu, 0);
+
+                return (
+                    <div className="max-w-4xl mx-auto mt-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <button 
+                            onClick={() => setSelectedApp(null)}
+                            className="mb-6 flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+                        >
+                            <Icon name="arrow-left" size={18} /> Back
+                        </button>
+                        
+                        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-8 shadow-2xl relative overflow-hidden">
+                            <div className={`absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl opacity-20 pointer-events-none transition-colors duration-1000 ${isRunning ? 'bg-emerald-500' : 'bg-blue-500'}`}></div>
+
+                            <div className="flex flex-col md:flex-row items-start justify-between gap-6 relative z-10">
+                                <div className="flex gap-6 items-start">
+                                    <div className="p-4 bg-slate-900 border border-slate-700 rounded-xl shadow-inner">
+                                        <Icon name={selectedApp.icon || getProcessIcon(selectedApp.name)} size={48} className="text-blue-400" />
+                                    </div>
+                                    
+                                    <div>
+                                        <h2 className="text-3xl font-bold text-white tracking-tight">{selectedApp.alias}</h2>
+                                        <p className="text-slate-400 font-mono text-sm mt-1 mb-3">{selectedApp.path}</p>
+                                        
+                                        <div className={`inline-flex px-4 py-1.5 rounded-full text-sm font-bold items-center gap-2 border ${isRunning ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-700/50 text-slate-400 border-slate-600'}`}>
+                                            {isRunning && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>}
+                                            {isRunning ? 'Running' : 'Stopped / Inactive'}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {!isRunning ? (
+                                    <button 
+                                        onClick={launchApplication}
+                                        disabled={isLaunching || isStopping}
+                                        className="mt-4 md:mt-0 w-full md:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-800 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 flex items-center justify-center gap-3 transition-all active:scale-95"
+                                    >
+                                        {isLaunching ? <Icon name="loader" className="animate-spin" /> : <Icon name="play" />}
+                                        {isLaunching ? 'Starting Process...' : 'Launch Application'}
+                                    </button>
+                                ) : (
+                                    <button 
+                                        onClick={stopApplication}
+                                        disabled={isStopping || isLaunching}
+                                        className="mt-4 md:mt-0 w-full md:w-auto px-6 py-3 bg-red-600/20 hover:bg-red-600/40 border border-red-500/30 disabled:opacity-50 disabled:cursor-not-allowed text-red-400 font-bold rounded-xl shadow-lg shadow-red-500/10 flex items-center justify-center gap-3 transition-all active:scale-95"
+                                    >
+                                        {isStopping ? <Icon name="loader" className="animate-spin" /> : <Icon name="power" />}
+                                        {isStopping ? 'Terminating...' : 'Stop Application'}
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 transition-opacity duration-500 ${isRunning ? 'opacity-100' : 'opacity-40 grayscale'}`}>
+                                
+                                <div className="bg-slate-900/50 border border-slate-700/50 rounded-xl p-5">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-2">
+                                        <Icon name="server" size={16} className="text-purple-400" />
+                                        <h3 className="text-sm font-semibold uppercase tracking-wider">Total Memory</h3>
+                                    </div>
+                                    <div className="text-3xl font-mono text-white font-bold">
+                                        {totalMemory.toFixed(1)} <span className="text-lg text-slate-500">MB</span>
+                                    </div>
+                                    {isRunning && (
+                                        <div className="w-full bg-slate-800 h-1.5 mt-3 rounded-full overflow-hidden">
+                                            <div className="bg-purple-500 h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, (totalMemory / 2000) * 100)}%` }}></div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="bg-slate-900/50 border border-slate-700/50 rounded-xl p-5">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-2">
+                                        <Icon name="cpu" size={16} className="text-cyan-400" />
+                                        <h3 className="text-sm font-semibold uppercase tracking-wider">CPU Usage</h3>
+                                    </div>
+                                    <div className="text-3xl font-mono text-white font-bold">
+                                        {totalCpu.toFixed(1)} <span className="text-lg text-slate-500">%</span>
+                                    </div>
+                                    {isRunning && (
+                                        <div className="w-full bg-slate-800 h-1.5 mt-3 rounded-full overflow-hidden">
+                                            <div className="bg-cyan-500 h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, totalCpu)}%` }}></div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="bg-slate-900/50 border border-slate-700/50 rounded-xl p-5">
+                                    <div className="flex items-center gap-2 text-slate-400 mb-2">
+                                        <Icon name="list" size={16} className="text-orange-400" />
+                                        <h3 className="text-sm font-semibold uppercase tracking-wider">Active Threads</h3>
+                                    </div>
+                                    <div className="text-3xl font-mono text-white font-bold">
+                                        {runningInstances.length} <span className="text-lg text-slate-500">processes</span>
+                                    </div>
+                                    <div className="text-xs text-slate-500 mt-2">
+                                        {runningInstances.length > 0 ? `PIDs: ${runningInstances.map(p => p.pid).join(', ')}` : 'No active process IDs'}
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {!isRunning && !isLaunching && !isStopping && (
+                                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-slate-800 to-transparent flex items-end justify-center pb-6 z-20 pointer-events-none">
+                                    <p className="text-slate-400 font-medium">Application must be running to analyze telemetry.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="h-screen w-full flex flex-col bg-slate-900 overflow-hidden relative">
+                    
+                    {/* Top Navigation Bar */}
+                    <div className="bg-slate-800 border-b border-slate-700 p-4 flex justify-between items-center shadow-md z-20 shrink-0">
+                        <div className="flex items-center gap-6">
+                            <h1 className="text-xl font-bold text-white flex items-center gap-2">
+                                <Icon name="cpu" className="text-blue-400"/> AppSpector
+                            </h1>
+                            
+                            <div className="flex bg-slate-900 rounded-lg p-1">
+                                <button 
+                                    onClick={() => { setActiveTab('launcher'); setSelectedApp(null); }}
+                                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'launcher' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}
+                                >
+                                    App Launcher
+                                </button>
+                                <button 
+                                    onClick={() => { setActiveTab('monitor'); setSelectedApp(null); }}
+                                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'monitor' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}
+                                >
+                                    Live Process Monitor
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Role Switcher & Status Area */}
+                        <div className="flex items-center gap-4">
+                            
+                            {/* Dashboard Role Toggle */}
+                            <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-700">
+                                <button 
+                                    onClick={() => setRole('user')}
+                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold transition-all ${role === 'user' ? 'bg-slate-700 text-white shadow' : 'text-slate-500 hover:text-slate-300'}`}
+                                >
+                                    <Icon name="user" size={14} /> User
+                                </button>
+                                <button 
+                                    onClick={() => {
+                                        if (!isAdminUnlocked && role !== 'admin') {
+                                            setShowAuthModal(true);
+                                            setLockSequence([]);
+                                            setLockError(false);
+                                        } else {
+                                            setRole('admin');
+                                        }
+                                    }}
+                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold transition-all ${role === 'admin' ? 'bg-purple-600/80 text-white shadow' : 'text-slate-500 hover:text-slate-300'}`}
+                                >
+                                    <Icon name={isAdminUnlocked ? "shield" : "lock"} size={14} /> Admin
+                                </button>
+                            </div>
+
+                            {/* Connection Status Pill */}
+                            {permissionState === 'denied' ? (
+                                <div className="px-4 py-2 rounded-full text-xs font-bold border bg-orange-500/10 text-orange-400 border-orange-500/20 flex items-center gap-2">
+                                    <span className="relative flex h-3 w-3">
+                                      <span className="relative inline-flex rounded-full h-3 w-3 bg-orange-500"></span>
+                                    </span>
+                                    Simulation Mode
+                                </div>
+                            ) : isLiveConnection ? (
+                                <div className="px-4 py-2 rounded-full text-xs font-bold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 flex items-center gap-2">
+                                    <span className="relative flex h-3 w-3">
+                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-emerald-400"></span>
+                                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                                    </span>
+                                    Live Connected
+                                </div>
+                            ) : (
+                                <div className="px-4 py-2 rounded-full text-xs font-bold border bg-yellow-500/10 text-yellow-400 border-yellow-500/20 flex items-center gap-2">
+                                    <span className="relative flex h-3 w-3">
+                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-yellow-400"></span>
+                                      <span className="relative inline-flex rounded-full h-3 w-3 bg-yellow-500"></span>
+                                    </span>
+                                    Connecting...
+                                </div>
+                            )}
+
+                            {/* Connection Settings Toggle */}
+                            <button
+                                onClick={() => setPermissionState('prompt')}
+                                className="p-2 bg-slate-700/80 hover:bg-slate-600 text-slate-300 hover:text-white rounded-lg border border-slate-600 transition-colors flex items-center justify-center"
+                                title="Change System Access Permission"
+                            >
+                                <Icon name="shield" size={14} />
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Main Content Area */}
+                    <div className="flex-1 overflow-y-auto p-6 relative">
+                        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-blue-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+                        {/* Connection Troubleshooting Banner */}
+                        {permissionState === 'granted' && !isLiveConnection && (
+                            <div className="max-w-4xl mx-auto mb-6 bg-slate-800/80 border border-yellow-500/30 rounded-2xl p-6 shadow-xl backdrop-blur-sm animate-in slide-in-from-top-4 duration-300 flex flex-col md:flex-row items-center justify-between gap-4">
+                                <div className="flex gap-4 items-start">
+                                    <div className="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center justify-center text-yellow-400 shrink-0">
+                                        <Icon name="loader" size={24} className="animate-spin" />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-bold text-white text-base">Waiting for Python Backend Bridge...</h3>
+                                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                                            System access is authorized, but we cannot reach the Python server on <code className="text-yellow-400 font-mono">127.0.0.1:5000</code>. 
+                                            Run <code className="text-blue-400 font-mono">python backend.py</code> on your computer to feed live operating system metrics.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-2 shrink-0">
+                                    <button 
+                                        onClick={() => setPermissionState('denied')}
+                                        className="px-4 py-2 bg-orange-600/20 hover:bg-orange-600/35 text-orange-400 text-xs font-bold rounded-xl border border-orange-500/30 transition-colors"
+                                    >
+                                        Use Simulation Mode
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {selectedApp ? (
+                            renderAppDashboard()
+                        ) : (
+                            <>
+                                {/* ======================= VIEW: LAUNCHER ======================= */}
+                                {activeTab === 'launcher' && (
+                                    <div className="max-w-3xl mx-auto mt-20 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                        <div className="text-center mb-8">
+                                            <h2 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-400 mb-2">Launch System Application</h2>
+                                            <p className="text-slate-400">Search for a program or paste a direct `.exe` path to launch and monitor it.</p>
+                                        </div>
+
+                                        <div className="relative">
+                                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                                <Icon name="search" className="text-slate-400" />
+                                            </div>
+                                            <input
+                                                type="text"
+                                                className="w-full pl-12 pr-12 py-4 bg-slate-800 border border-slate-700 rounded-2xl text-lg text-white shadow-xl focus:outline-none focus:border-blue-500 transition-colors"
+                                                placeholder="e.g. C:\Program Files\Python\python.exe or chrome..."
+                                                value={query}
+                                                onChange={(e) => setQuery(e.target.value)}
+                                                onKeyDown={handleKeyDown}
+                                                autoComplete="off"
+                                            />
+                                            {isSearching && (
+                                                <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                                                    <Icon name="loader" className="text-blue-500 animate-spin" />
+                                                </div>
+                                            )}
+                                            
+                                            {results.length > 0 && (
+                                                <div className="absolute w-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-30 max-h-96 overflow-y-auto">
+                                                    <ul>
+                                                        {results.map((app, index) => (
+                                                            <li key={`${app.id}-${index}`} className="border-b border-slate-700/50 last:border-0">
+                                                                <button 
+                                                                    onClick={() => handleAppClick(app)}
+                                                                    className="w-full text-left px-4 py-3 hover:bg-slate-700/50 flex items-center gap-4 transition-colors"
+                                                                >
+                                                                    <div className={`p-2 rounded-lg shrink-0 ${app.isCustom ? 'bg-emerald-900/50 text-emerald-400' : 'bg-slate-900 text-blue-400'}`}>
+                                                                        <Icon name={app.icon || getProcessIcon(app.name)} />
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-white font-medium flex items-center gap-2">
+                                                                            {app.alias || app.name} 
+                                                                            {!app.isCustom && <span className="text-xs text-slate-500 truncate">{app.name}</span>}
+                                                                        </div>
+                                                                        <div className="text-xs text-slate-400 font-mono mt-0.5 truncate">{app.path}</div>
+                                                                    </div>
+                                                                </button>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* ======================= VIEW: PROCESS MONITOR ======================= */}
+                                {activeTab === 'monitor' && (
+                                    <div className="max-w-6xl mx-auto animate-in fade-in duration-300 pb-10">
+                                        <div className="mb-6 flex justify-between items-end">
+                                            <div>
+                                                <h2 className="text-2xl font-bold text-white mb-1 flex items-center gap-2">
+                                                    {role === 'admin' ? <><Icon name="shield" className="text-purple-400"/> System Dashboard</> : <><Icon name="user" className="text-blue-400"/> User Dashboard</>}
+                                                </h2>
+                                                <p className="text-slate-400 text-sm">
+                                                    {role === 'admin' ? "Viewing ALL background activities and system processes across the OS." : `Viewing processes owned by user: ${currentUser}`}
+                                                </p>
+                                            </div>
+                                            
+                                            <div className="flex gap-4 items-center">
+                                                {role === 'admin' && (
+                                                    <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-700">
+                                                        <button 
+                                                            onClick={() => setAdminFilter('all')}
+                                                            className={`px-3 py-1.5 rounded text-xs font-bold transition-all ${adminFilter === 'all' ? 'bg-slate-700 text-white shadow' : 'text-slate-500 hover:text-slate-300'}`}
+                                                        >
+                                                            All
+                                                        </button>
+                                                        <button 
+                                                            onClick={() => setAdminFilter('user')}
+                                                            className={`px-3 py-1.5 rounded text-xs font-bold transition-all ${adminFilter === 'user' ? 'bg-blue-600/80 text-white shadow' : 'text-slate-500 hover:text-slate-300'}`}
+                                                        >
+                                                            User
+                                                        </button>
+                                                        <button 
+                                                            onClick={() => setAdminFilter('system')}
+                                                            className={`px-3 py-1.5 rounded text-xs font-bold transition-all ${adminFilter === 'system' ? 'bg-purple-600/80 text-white shadow' : 'text-slate-500 hover:text-slate-300'}`}
+                                                        >
+                                                            System
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                <button 
+                                                    onClick={() => setShowSettingsModal(true)}
+                                                    className={`px-4 py-2 rounded-lg text-sm font-bold shadow flex items-center gap-2 transition-colors border ${alertsEnabled ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 border-orange-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-400 border-slate-700'}`}
+                                                >
+                                                    <Icon name="alert-circle" size={16} /> 
+                                                    {alertsEnabled ? 'Alerts Active' : 'Alert Settings'}
+                                                </button>
+
+                                                <button 
+                                                    onClick={generateReport}
+                                                    className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-bold shadow flex items-center gap-2 transition-colors"
+                                                >
+                                                    <Icon name="download" size={16} /> Generate Report
+                                                </button>
+
+                                                <div className="bg-slate-800 px-4 py-2 rounded-lg border border-slate-700 text-sm font-mono shadow flex items-center">
+                                                    Total Tasks: <span className="text-blue-400 font-bold ml-1">{visibleProcesses.length}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Task Manager Table */}
+                                        <div className="bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="bg-slate-900/50 text-slate-400 text-sm uppercase tracking-wider border-b border-slate-700">
+                                                        <th className="px-6 py-4 font-medium">Process Name</th>
+                                                        <th className="px-6 py-4 font-medium w-32 text-right">PID</th>
+                                                        {role === 'admin' && <th className="px-6 py-4 font-medium w-32">User</th>}
+                                                        <th className="px-6 py-4 font-medium w-32 text-right">CPU %</th>
+                                                        <th className="px-6 py-4 font-medium w-48 text-right">Memory Usage</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-700/50">
+                                                    {visibleProcesses.map((proc, idx) => (
+                                                        <tr 
+                                                            key={`${proc.pid}-${idx}`} 
+                                                            onClick={() => handleProcessClick(proc)}
+                                                            className="hover:bg-slate-700/50 transition-colors cursor-pointer group"
+                                                        >
+                                                            <td className="px-6 py-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    <Icon name={getProcessIcon(proc.name)} size={16} className={proc.name.includes('chrome') ? 'text-green-400' : proc.name.includes('code') ? 'text-blue-400' : 'text-slate-400'} />
+                                                                    <span className="font-semibold text-slate-200 group-hover:text-white transition-colors">{proc.name}</span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-6 py-3 text-right font-mono text-sm text-slate-500">
+                                                                {proc.pid}
+                                                            </td>
+                                                            {role === 'admin' && (
+                                                                <td className="px-6 py-3 font-mono text-xs text-slate-400">
+                                                                    {proc.username}
+                                                                </td>
+                                                            )}
+                                                            <td className="px-6 py-3 text-right">
+                                                                <span className={`font-mono text-sm px-2 py-1 rounded ${proc.cpu > 5 ? 'bg-orange-500/20 text-orange-400' : 'text-slate-300'}`}>
+                                                                    {proc.cpu.toFixed(1)}%
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-6 py-3 text-right">
+                                                                <span className="font-mono text-sm text-purple-400 font-medium">
+                                                                    {proc.memory.toFixed(1)} MB
+                                                                </span>
+                                                                <div className="w-full bg-slate-900 h-1 mt-1.5 rounded-full overflow-hidden">
+                                                                    <div 
+                                                                        className="bg-purple-500 h-full rounded-full" 
+                                                                        style={{ width: `${Math.min(100, (proc.memory / 1000) * 100)}%` }}
+                                                                    ></div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                            
+                                            {visibleProcesses.length === 0 && (
+                                                <div className="p-8 text-center text-slate-500">
+                                                    <Icon name="loader" className="animate-spin mx-auto mb-2" size={24}/>
+                                                    {systemProcesses.length === 0 ? "Loading system data..." : "No processes found for this user."}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                    
+                    {/* Security Grid Authentication Modal */}
+                    {showAuthModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-200">
+                            <div className="bg-slate-800 border border-slate-700 p-8 rounded-2xl shadow-2xl max-w-sm w-full mx-4">
+                                <div className="flex items-center gap-4 mb-2">
+                                    <div className="p-3 bg-purple-500/20 text-purple-400 rounded-xl shadow-[0_0_15px_rgba(168,85,247,0.2)]">
+                                        <Icon name="lock" size={24} />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-xl font-bold text-white">Security Override</h3>
+                                        <p className="text-slate-400 text-sm">Input node sequence to bypass</p>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex flex-col items-center justify-center py-6">
+                                    <div className={`grid grid-cols-3 gap-6 p-4 rounded-xl ${lockError ? 'animate-shake' : ''}`}>
+                                        {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+                                            <button
+                                                key={i}
+                                                onClick={() => handleNodeClick(i)}
+                                                className={`w-14 h-14 rounded-full border-2 transition-all duration-300 flex items-center justify-center ${
+                                                    lockSequence.includes(i)
+                                                        ? lockError
+                                                            ? 'bg-red-500/20 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.6)]'
+                                                            : 'bg-purple-500/20 border-purple-400 shadow-[0_0_20px_rgba(168,85,247,0.6)]'
+                                                        : 'bg-slate-900 border-slate-700 hover:border-purple-500/50 hover:bg-slate-800'
+                                                }`}
+                                            >
+                                                {lockSequence.includes(i) && (
+                                                    <div className={`w-4 h-4 rounded-full ${lockError ? 'bg-red-500' : 'bg-purple-400'} animate-in zoom-in duration-200`}></div>
+                                                )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    {lockError ? (
+                                        <p className="text-red-400 text-xs mt-4 font-mono h-4">ACCESS DENIED - SEQUENCE INVALID</p>
+                                    ) : (
+                                        <p className="text-slate-500 text-xs mt-4 font-mono h-4 tracking-widest">AWAITING INPUT...</p>
+                                    )}
+                                </div>
+
+                                <div className="flex gap-3 justify-between items-center mt-2 border-t border-slate-700 pt-4">
+                                    <p className="text-slate-600 text-[10px] uppercase">Hint: Diagonal (Top-Left to Bottom-Right)</p>
+                                    <button 
+                                        onClick={() => { setShowAuthModal(false); setLockSequence([]); setLockError(false); }}
+                                        className="px-4 py-2 rounded-xl Keyt-bold text-slate-400 hover:text-white hover:bg-slate-700 transition-colors text-sm"
+                                    >
+                                        Abort
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* System Process Termination Warning Modal */}
+                    {showSystemProcessWarning && (
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/80 backdrop-blur-md animate-in fade-in duration-200">
+                            <div className="bg-slate-800 border border-red-500/30 p-8 rounded-2xl shadow-[0_0_40px_rgba(239,68,68,0.15)] max-w-md w-full mx-4 border-t-4 border-t-red-500 relative overflow-hidden">
+                                <div className="absolute -top-24 -right-24 w-48 h-48 bg-red-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                                
+                                <div className="flex flex-col items-center text-center">
+                                    <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6 text-red-500 animate-[pulse_2s_ease-in-out_infinite]">
+                                        <Icon name="alert-circle" size={32} />
+                                    </div>
+                                    
+                                    <h3 className="text-2xl font-bold text-white mb-2 tracking-tight">Access Denied</h3>
+                                    
+                                    <div className="px-4 py-2 bg-slate-900/50 rounded-lg inline-block border border-slate-700/50 mb-4 font-mono text-xs text-red-400">
+                                        TARGET: <span className="font-bold text-white ml-2">{selectedApp?.name}</span>
+                                    </div>
+                                    
+                                    <p className="text-slate-300 text-sm leading-relaxed mb-8">
+                                        This is a critical system process required for Windows to function correctly. Terminating it could result in system instability, data loss, or force a reboot.
+                                    </p>
+
+                                    <button 
+                                        onClick={() => setShowSystemProcessWarning(false)}
+                                        className="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl shadow-lg transition-colors border border-slate-600"
+                                    >
+                                        Acknowledge & Abort
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Alert Settings Modal */}
+                    {showSettingsModal && (
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-200">
+                            <div className="bg-slate-800 border border-slate-700 p-8 rounded-2xl shadow-2xl max-w-md w-full mx-4">
+                                <div className="flex items-center justify-between mb-6">
+                                    <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                                        <Icon name="alert-circle" className="text-orange-400" />
+                                        Resource Alerts
+                                    </h3>
+                                    <button onClick={() => setShowSettingsModal(false)} className="text-slate-500 hover:text-white transition-colors">
+                                        <Icon name="x" size={20} />
+                                    </button>
+                                </div>
+                                
+                                <div className="space-y-6">
+                                    <div className="flex items-center justify-between p-4 bg-slate-900/50 border border-slate-700 rounded-xl">
+                                        <div>
+                                            <h4 className="font-semibold text-white">Enable Monitoring</h4>
+                                            <p className="text-xs text-slate-400 mt-1">Get notified of heavy usage</p>
+                                        </div>
+                                        <button 
+                                            onClick={() => setAlertsEnabled(!alertsEnabled)}
+                                            className={`w-12 h-6 rounded-full transition-colors relative ${alertsEnabled ? 'bg-orange-500' : 'bg-slate-700'}`}
+                                        >
+                                            <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${alertsEnabled ? 'left-7' : 'left-1'}`}></span>
+                                        </button>
+                                    </div>
+
+                                    <div className={`space-y-6 transition-opacity duration-300 ${alertsEnabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+                                        <div>
+                                            <div className="flex justify-between mb-2">
+                                                <label className="text-sm font-semibold text-slate-300">CPU Usage Threshold</label>
+                                                <span className="text-sm font-mono text-cyan-400 font-bold">{cpuThreshold}%</span>
+                                            </div>
+                                            <input 
+                                                type="range" min="10" max="100" step="5"
+                                                value={cpuThreshold} 
+                                                onChange={(e) => setCpuThreshold(Number(e.target.value))}
+                                                className="w-full accent-cyan-500"
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <div className="flex justify-between mb-2">
+                                                <label className="text-sm font-semibold text-slate-300">Memory Threshold</label>
+                                                <span className="text-sm font-mono text-purple-400 font-bold">{memThreshold} MB</span>
+                                            </div>
+                                            <input 
+                                                type="range" min="100" max="8000" step="100"
+                                                value={memThreshold} 
+                                                onChange={(e) => setMemThreshold(Number(e.target.value))}
+                                                className="w-full accent-purple-500"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* System Access Permission Section */}
+                                <div className="mt-6 pt-6 border-t border-slate-700/80">
+                                    <h4 className="font-semibold text-white mb-2 flex items-center gap-2">
+                                        <Icon name="shield" size={16} className="text-blue-400" />
+                                        System Access Authorization
+                                    </h4>
+                                    <p className="text-xs text-slate-400 mb-4">
+                                        Configure permission for accessing host machine diagnostics via the Python backend.
+                                    </p>
+                                    <div className="flex gap-3">
+                                        <button 
+                                            onClick={() => {
+                                                setPermissionState('prompt');
+                                                setShowSettingsModal(false);
+                                            }}
+                                            className="flex-1 py-2.5 bg-slate-700/50 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold rounded-xl border border-slate-600 transition-colors flex items-center justify-center gap-1.5"
+                                        >
+                                            <Icon name="shield" size={14} /> Reset Permissions
+                                        </button>
+                                        <button 
+                                            onClick={() => {
+                                                const nextMode = permissionState === 'granted' ? 'denied' : 'granted';
+                                                handlePermissionSelection(nextMode);
+                                            }}
+                                            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all border ${permissionState === 'granted' ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 border-orange-500/30' : 'bg-blue-600 hover:bg-blue-500 text-white border-blue-500'}`}
+                                        >
+                                            {permissionState === 'granted' ? 'Switch to Simulation' : 'Switch to Live Mode'}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    onClick={() => setShowSettingsModal(false)}
+                                    className="w-full mt-8 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg transition-colors"
+                                >
+                                    Save Configurations
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Permission Request Modal */}
+                    {permissionState === 'prompt' && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-300">
+                            <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl shadow-2xl max-w-2xl w-full mx-4 relative overflow-hidden">
+                                <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+                                <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl -ml-16 -mb-16 pointer-events-none"></div>
+
+                                <div className="text-center mb-8 relative z-10">
+                                    <div className="mx-auto w-16 h-16 bg-blue-500/10 border border-blue-500/30 rounded-2xl flex items-center justify-center mb-4 animate-pulse">
+                                        <Icon name="shield" size={32} className="text-blue-400" />
+                                    </div>
+                                    <h2 className="text-3xl font-extrabold text-white mb-2">System Access Authorization</h2>
+                                    <p className="text-slate-400 text-sm max-w-lg mx-auto">
+                                        AppSpector needs to know how you want to run this application. Choose between live operating system monitoring or a secure offline simulation.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 relative z-10">
+                                    {/* Live Access Card */}
+                                    <div 
+                                        onClick={() => {
+                                            handlePermissionSelection('granted');
+                                        }}
+                                        className="bg-slate-800/50 hover:bg-slate-800 border border-slate-700/80 hover:border-blue-500 rounded-2xl p-6 cursor-pointer transition-all duration-300 group hover:shadow-xl hover:shadow-blue-500/5"
+                                    >
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div className="p-3 bg-blue-500/10 rounded-xl group-hover:bg-blue-500/20 transition-colors">
+                                                <Icon name="cpu" size={24} className="text-blue-400" />
+                                            </div>
+                                            <span className="text-[10px] uppercase font-bold tracking-wider bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-full">
+                                                Live Mode
+                                            </span>
+                                        </div>
+                                        <h3 className="text-lg font-bold text-white mb-2 group-hover:text-blue-400 transition-colors">Allow System Access</h3>
+                                        <p className="text-xs text-slate-400 leading-relaxed">
+                                            Connects to the local Python bridge (<code className="text-blue-300 font-mono text-[10px]">backend.py</code>) to monitor live Windows processes, run system commands, and scan directories in real-time.
+                                        </p>
+                                    </div>
+
+                                    {/* Simulation Card */}
+                                    <div 
+                                        onClick={() => {
+                                            handlePermissionSelection('denied');
+                                        }}
+                                        className="bg-slate-800/50 hover:bg-slate-800 border border-slate-700/80 hover:border-orange-500 rounded-2xl p-6 cursor-pointer transition-all duration-300 group hover:shadow-xl hover:shadow-orange-500/5"
+                                    >
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div className="p-3 bg-orange-500/10 rounded-xl group-hover:bg-orange-500/20 transition-colors">
+                                                <Icon name="activity" size={24} className="text-orange-400" />
+                                            </div>
+                                            <span className="text-[10px] uppercase font-bold tracking-wider bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded-full">
+                                                Simulated
+                                            </span>
+                                        </div>
+                                        <h3 className="text-lg font-bold text-white mb-2 group-hover:text-orange-400 transition-colors">Simulation Mode</h3>
+                                        <p className="text-xs text-slate-400 leading-relaxed">
+                                            Runs completely sandboxed in the browser. Emulates processes, search features, and app launching locally using mock memory. No backend server or system permissions required.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-between pt-4 border-t border-slate-800/80 relative z-10">
+                                    <label className="flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-300">
+                                        <input 
+                                            type="checkbox"
+                                            checked={rememberDecision}
+                                            onChange={(e) => setRememberDecision(e.target.checked)}
+                                            className="w-4 h-4 rounded border-slate-700 text-blue-600 focus:ring-blue-500 bg-slate-800 accent-blue-500"
+                                        />
+                                        <span className="text-xs font-medium">Remember my decision on this device</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Toast Notifications Overlay */}
+                    <div className="fixed bottom-6 right-6 z-[70] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
+                        {activeAlerts.map(alert => (
+                            <div 
+                                key={alert.id}
+                                className="bg-slate-800 border-l-4 border-l-orange-500 border border-slate-700 shadow-xl rounded-lg p-4 animate-in slide-in-from-right-8 fade-in duration-300 pointer-events-auto"
+                            >
+                                <div className="flex items-start justify-between gap-4">
+                                    <div className="flex gap-3">
+                                        <Icon 
+                                            name={alert.type === 'cpu' ? 'cpu' : 'server'} 
+                                            className={alert.type === 'cpu' ? 'text-cyan-400' : 'text-purple-400'} 
+                                        />
+                                        <div>
+                                            <h4 className="text-white font-bold text-sm">{alert.title}</h4>
+                                            <p className="text-slate-400 text-xs mt-1">{alert.message}</p>
+                                        </div>
+                                    </div>
+                                    <button 
+                                        onClick={() => dismissAlert(alert)}
+                                        className="text-slate-500 hover:text-white"
+                                    >
+                                        <Icon name="x" size={16} />
+                                    </button>
+                                </div>
+                                
+                                
+                                <div className="mt-3 flex justify-end gap-2">
+                                    <button 
+                                        onClick={() => dismissAlert(alert)}
+                                        className="px-3 py-1.5 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 text-xs font-bold rounded-md border border-slate-600 transition-colors flex items-center gap-1.5"
+                                    >
+                                        OK
+                                    </button>
+                                    <button 
+                                        onClick={() => handleAlertStop(alert)}
+                                        className="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 text-red-400 text-xs font-bold rounded-md border border-red-500/30 transition-colors flex items-center gap-1.5"
+                                    >
+                                        <Icon name="power" size={12} /> Terminate Process
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
